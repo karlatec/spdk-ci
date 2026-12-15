@@ -39,6 +39,12 @@ steps:
     src: "{{ local.env.ABI_TARBALL_PATH }}"
     dst: /tmp/spdk-abi.tar.gz
 
+- name: upstream-dpdk_transfer
+  uses: core.put
+  with:
+    src: "{{ local.env.UPSTREAM_DPDK_TARBALL_PATH }}"
+    dst: /tmp/upstream-dpdk.tar.gz
+
 - name: ci_configs_transfer
   uses: core.put
   with:
@@ -51,7 +57,19 @@ steps:
     tar xzf /tmp/spdk.tar.gz -C /opt/spdk
     mkdir -p /opt/spdk-abi
     tar xzf /tmp/spdk-abi.tar.gz -C /opt/spdk-abi
+    mkdir -p /opt/upstream-dpdk
+    if [[ -f /tmp/upstream-dpdk.tar.gz ]]; then tar xzf /tmp/upstream-dpdk.tar.gz -C /opt/upstream-dpdk; fi
     git config --global --add safe.directory '*'
+    echo "ignore_errors = unused" > /etc/lcovrc
+
+# Append SPDK_RUN_EXTERNAL_DPDK=/opt/upstream-dpdk to the autorun config files
+- name: add_upstream_dpdk_path_to_config
+  run: |
+    if [[ -d /opt/upstream-dpdk ]]; then for file in /opt/configs/*.conf; do echo "SPDK_RUN_EXTERNAL_DPDK=/opt/upstream-dpdk/build" >> $file; done; fi
+
+- name: add_upstream_dpdk_version_to_config
+  run: |
+    if [[ -n "{{ local.env.UPSTREAM_DPDK_VERSION }}" ]]; then for file in /opt/configs/*.conf; do echo "SPDK_TEST_NATIVE_DPDK={{ local.env.UPSTREAM_DPDK_VERSION }}" >> $file; done; fi
 
 - name: output_create
   run: |
