@@ -61,6 +61,11 @@ on:
         required: true
         type: boolean
         default: false
+      upstream_dpdk:
+        description: 'Build SPDK with upstream DPDK version. Takes either branch or tag name from github.com/DPDK/dpdk.'
+        required: false
+        type: string
+        default: ''
   workflow_call:
     inputs:
       client_payload:
@@ -76,6 +81,11 @@ on:
         required: true
         type: boolean
         default: false
+      upstream_dpdk:
+        description: 'Build SPDK with upstream DPDK version. Takes either branch or tag name from github.com/DPDK/dpdk.'
+        required: false
+        type: string
+        default: ''
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref_name }}-${{ inputs.job != '' && inputs.job != 'all' && format('selected-{0}',
@@ -84,6 +94,7 @@ concurrency:
 
 env:
   spdk_path: './spdk'
+  upstream_dpdk_path: './upstream-dpdk'
 jobs:
   checkout_spdk:
     runs-on: ubuntu-24.04
@@ -119,6 +130,28 @@ jobs:
         name: repo-spdk
         path: spdk.tar.gz
 
+    - name: Checkout the upstream-dpdk repo
+      if: inputs.upstream_dpdk != ''
+      uses: actions/checkout@v7
+      with:
+        repository: 'DPDK/dpdk'
+        ref: ${{ inputs.upstream_dpdk }}
+        path: ${{ env.upstream_dpdk_path }}
+        fetch-depth: '0'
+        fetch-tags: true
+
+    - name: Create upstream-dpdk tarball
+      if: inputs.upstream_dpdk != ''
+      run: |
+        tar -C ${{ env.upstream_dpdk_path }} -czf upstream-dpdk.tar.gz .
+
+    - name: Upload the upstream-dpdk tarball as an artifact
+      if: inputs.upstream_dpdk != ''
+      uses: actions/upload-artifact@v7.0.2
+      with:
+        name: repo-upstream-dpdk
+        path: upstream-dpdk.tar.gz
+
     - name: Checkout the spdk-abi repo
       uses: actions/checkout@v7
       with:
@@ -147,6 +180,9 @@ jobs:
         spdk_sha=$(git -C "$spdk_path" rev-parse HEAD)
         abi_sha=$(git -C spdk-abi rev-parse HEAD)
         ci_sha=$(git rev-parse HEAD)
+        if [ -n "${{ inputs.upstream_dpdk }}" ]; then
+          upstream_dpdk_sha=$(git -C "$upstream_dpdk_path" rev-parse HEAD)
+        fi
         {
           echo "Selected common job inputs (preparation attempt $GITHUB_RUN_ATTEMPT):"
           echo ""
@@ -160,6 +196,10 @@ jobs:
           echo "- Container: $(jq -r .container_image <<< "$job")"
           if jq -e .needs_vm_image <<< "$job" > /dev/null; then
             echo "- VM artifact: $(jq -r .vm_artifact_id <<< "$job") from run $(jq -r .vm_run_id <<< "$job")"
+          fi
+          if [ -n "${{ inputs.upstream_dpdk }}" ]; then
+            echo "- Upstream DPDK: ${{ inputs.upstream_dpdk }}"
+            echo "- Upstream DPDK: $upstream_dpdk_sha"
           fi
         } >> "$GITHUB_STEP_SUMMARY"
 
@@ -260,6 +300,8 @@ jobs:
       ARTIFACT_SUFFIX: ${{ matrix.sample && format('-r{0}-a{1}', matrix.sample, github.run_attempt) || '' }}
       REPOSITORY_TARBALL_PATH: ${{ github.workspace }}/spdk.tar.gz
       ABI_TARBALL_PATH: ${{ github.workspace }}/spdk-abi.tar.gz
+      UPSTREAM_DPDK_TARBALL_PATH: ${{ github.workspace }}/upstream-dpdk.tar.gz
+      UPSTREAM_DPDK_VERSION: ${{ inputs.upstream_dpdk }}
       CI_CFGS_REPOSITORY_PATH: ${{ github.workspace }}/ci/cijoe/configs/autorun_configs
       NVME_SETUP: ${{ matrix.nvme_setup }}
       DISTRO: ${{ matrix.distro }}
@@ -343,6 +385,12 @@ jobs:
       with:
         name: repo-spdk-abi
 
+    - name: Download the upstream-dpdk repository
+      if: inputs.upstream_dpdk != ''
+      uses: actions/download-artifact@v8.0.2
+      with:
+        name: repo-upstream-dpdk
+
     # Selected runs use only the VM artifact chosen during preparation.
     - name: Restore qcow2 image from cache
       if: matrix.needs_vm_image && (inputs.job == '' || inputs.job == 'all')
@@ -379,7 +427,13 @@ jobs:
     - name: qemu-guest, provision
       run: |
         cd ci/cijoe
-        cijoe tasks/autorun.yaml guest_check tgz_transfer abi_transfer ci_configs_transfer tgz_unpack output_create \
+
+        if [ -n "${{ env.UPSTREAM_DPDK_VERSION }}" ]; then
+          upstream_dpdk_steps='upstream-dpdk_transfer add_upstream_dpdk_path_to_config add_upstream_dpdk_version_to_config'
+        fi
+
+        cijoe tasks/autorun.yaml guest_check tgz_transfer abi_transfer ci_configs_transfer \
+        ${upstream_dpdk_steps} tgz_unpack output_create \
         --output report_${{ matrix.name }}_provision \
         --monitor
 
