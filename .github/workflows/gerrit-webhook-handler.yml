@@ -28,6 +28,10 @@ on:
         required: false
         type: string
         default: ''
+      upstream_dpdk:
+        required: false
+        type: string
+        default: ''
       check_tests:
         description: 'Check that all run_test were executed'
         required: false
@@ -95,6 +99,7 @@ jobs:
       client_payload: ${{ needs.patch_set_status.outputs.client_payload }}
       changed_files: ${{ needs.patch_set_status.outputs.changed_files }}
       force_pkgdep: ${{ github.event_name == 'pull_request' }}
+      upstream_dpdk: ${{ inputs.upstream_dpdk }}
 
   hpe:
     name: HPE NVMe-oF tests
@@ -107,6 +112,7 @@ jobs:
     uses: ./.github/workflows/hpe-nvmf.yml
     with:
       client_payload: ${{ needs.patch_set_status.outputs.client_payload }}
+      upstream_dpdk: ${{ inputs.upstream_dpdk }}
 
   nvidia:
     name: Nvidia NVMe-oF tests
@@ -119,6 +125,7 @@ jobs:
     uses: ./.github/workflows/nvidia-nvmf.yml
     with:
       client_payload: ${{ needs.patch_set_status.outputs.client_payload }}
+      upstream_dpdk: ${{ inputs.upstream_dpdk }}
 
   unvertical:
     name: Unvertical OCF tests
@@ -138,6 +145,7 @@ jobs:
       full_suite: true
       # The full suite takes ~2h20m on the Unvertical VM.
       timeout_minutes: 180
+      upstream_dpdk: ${{ inputs.upstream_dpdk }}
   # Add more jobs below if needed.
 
 
