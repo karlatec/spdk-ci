@@ -132,7 +132,8 @@ jobs:
     if: >-
       ${{ !cancelled() && needs.runners.result == 'success' &&
         contains(fromJSON(needs.runners.outputs.labels), 'unvertical-ocf-vm') &&
-        needs.patch_set_status.outputs.ocf_changed == 'true' }}
+        (needs.patch_set_status.outputs.ocf_changed == 'true' ||
+        (github.event_name == 'workflow_dispatch' && inputs.upstream_dpdk != '')) }}
     needs:
     - patch_set_status
     - runners
