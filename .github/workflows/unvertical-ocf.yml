@@ -33,6 +33,10 @@ on:
         required: false
         type: number
         default: 30
+      upstream_dpdk:
+        required: false
+        type: string
+        default: ''
 
 jobs:
   unvertical-ocf:
@@ -50,6 +54,7 @@ jobs:
     env:
       gerrit_ref: ${{ inputs.client_payload != '' && fromJson(inputs.client_payload).patchSet.ref || inputs.gerrit_ref }}
       spdk_path: './spdk'
+      upstream_dpdk_path: './upstream-dpdk'
       ocf_full: ${{ inputs.full_suite && 1 || 0 }}
       # For scripts/setup.sh, which autotest.sh runs after the build: keep the
       # VM's devices bound to their drivers (the tests use aio bdevs only) and
@@ -66,6 +71,16 @@ jobs:
       with:
         gerrit_ref: ${{ env.gerrit_ref }}
         spdk_path: ${{ env.spdk_path }}
+
+    - name: Checkout the upstream-dpdk repo
+      if: inputs.upstream_dpdk != ''
+      uses: actions/checkout@v7
+      with:
+        repository: 'DPDK/dpdk'
+        ref: ${{ inputs.upstream_dpdk }}
+        path: ${{ env.upstream_dpdk_path }}
+        fetch-depth: '0'
+        fetch-tags: true
 
     - name: Check the patch set carries the OCF tests
       working-directory: ${{ env.spdk_path }}
@@ -103,6 +118,12 @@ jobs:
         SPDK_RUN_UBSAN=1
         AUTOTEST_COLORS_ENABLED=no
         EOF
+
+        if [ -n "${{ inputs.upstream_dpdk }}" ]; then
+          echo "SPDK_TEST_NATIVE_DPDK=${{ inputs.upstream_dpdk }}" >> ../ocf.conf
+          echo "SPDK_RUN_EXTERNAL_DPDK=$(readlink -f ${{ env.upstream_dpdk_path }})/build" >> ../ocf.conf
+        fi
+
         # sudo fails with PAM errors in the fedora_43 image and we run as root
         # anyway, so drop it and its -E, as the cijoe container jobs do.
         sudo() { "${@:2}"; }
