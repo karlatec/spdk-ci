@@ -103,7 +103,12 @@ jobs:
 
   unvertical:
     name: Unvertical OCF tests
-    if: ${{ !cancelled() && github.repository == 'spdk/spdk-ci' && needs.patch_set_status.outputs.ocf_changed == 'true' }}
+    if: >-
+      ${{
+        !cancelled() && github.repository == 'spdk/spdk-ci' &&
+        (needs.patch_set_status.outputs.ocf_changed == 'true' ||
+        (github.event_name == 'workflow_dispatch' && inputs.upstream_dpdk != ''))
+      }}
     needs:
     - patch_set_status
     uses: ./.github/workflows/unvertical-ocf.yml
