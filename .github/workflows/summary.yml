@@ -70,7 +70,7 @@ jobs:
         autorun_post=scripts/autorun_post.py
         [[ -e $autorun_post ]] || autorun_post=autorun_post.py
         # Now can run post processing
-        ./$autorun_post -d ../_autorun_summary -r ./
+        ./$autorun_post -s -d ../_autorun_summary -r ./
         echo "result=success" >> "$GITHUB_OUTPUT"
 
     - name: Upload artifacts
