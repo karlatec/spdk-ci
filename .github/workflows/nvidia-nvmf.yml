@@ -15,6 +15,10 @@ on:
         required: false
         type: string
         default: ''
+      upstream_dpdk:
+        required: false
+        type: string
+        default: ''
 
 jobs:
   nvidia-nvmf:
@@ -53,6 +57,7 @@ jobs:
     env:
       gerrit_ref: ${{ inputs.client_payload != '' && fromJson(inputs.client_payload).patchSet.ref || inputs.gerrit_ref }}
       spdk_path: './spdk'
+      upstream_dpdk_path: './upstream-dpdk'
     steps:
       # Required to use locally defined actions
     - name: Checkout the spdk-ci repo locally
@@ -62,11 +67,26 @@ jobs:
       with:
         gerrit_ref: ${{ env.gerrit_ref }}
         spdk_path: ${{ env.spdk_path }}
+    - name: Checkout the upstream-dpdk repo
+      if: inputs.upstream_dpdk != ''
+      uses: actions/checkout@v7
+      with:
+        repository: 'DPDK/dpdk'
+        ref: ${{ inputs.upstream_dpdk }}
+        path: ${{ env.upstream_dpdk_path }}
+        fetch-depth: '0'
+        fetch-tags: true
     - name: autorun-nvmf
       run: |
         cat > funtest.conf << EOF
         ${{ matrix.funtest_conf }}
         EOF
+
+        if [ -n "${{ inputs.upstream_dpdk }}" ]; then
+          echo "SPDK_TEST_NATIVE_DPDK=${{ inputs.upstream_dpdk }}" >> funtest.conf
+          echo "SPDK_RUN_EXTERNAL_DPDK=$(readlink -f ${{ env.upstream_dpdk_path }})/build" >> funtest.conf
+        fi
+
         ./spdk/autorun.sh ./funtest.conf
     - name: Upload Artifacts
       uses: actions/upload-artifact@v7.0.2
