@@ -79,7 +79,7 @@ jobs:
             skip_tests="-s"
             echo "Skipped the run_test check." >> "$GITHUB_STEP_SUMMARY"
         fi
-        ./$autorun_post -d ../_autorun_summary -r ./ $skip_tests
+        ./$autorun_post -s -d ../_autorun_summary -r ./ $skip_tests
         echo "result=success" >> "$GITHUB_OUTPUT"
 
     - name: Upload artifacts
