@@ -65,6 +65,7 @@ jobs:
     - name: Check patch set status
       id: patch
       env:
+        PROJECT: ${{ fromJSON(env.client_payload).change.project }}
         CHANGE_NUM: ${{ fromJSON(env.client_payload).change.number }}
         PATCH_SET: ${{ fromJSON(env.client_payload).patchSet.number }}
         TITLE: ${{ fromJSON(env.client_payload).change.subject }}
