@@ -56,8 +56,15 @@ class ForwarderConfig:
                 sys.exit(1)
 
 config = ForwarderConfig()
-# Matches run-name pattern "(12345/5)Subject" from gerrit-webhook-handler.yml
-DISPLAY_TITLE_RE = re.compile(r"^\((\d+)/(\d+)\)(.*)")
+# Matches run-name patterns:
+# "SPDK:(12345/5)Subject"
+# "DPDK:(54321/1)Subject"
+# from gerrit-webhook-handler.yml
+DISPLAY_TITLE_PROJECTS = {
+    "SPDK": "spdk/spdk",
+    "DPDK": "spdk/dpdk"
+}
+DISPLAY_TITLE_RE = re.compile(r"^(SPDK|DPDK): \((\d+)/(\d+)\)(.*)")
 
 event_queue: queue.Queue[dict[str, Any]] = queue.Queue()
 
@@ -121,12 +128,14 @@ def _build_in_progress_rows():
         m = DISPLAY_TITLE_RE.search(run.get("display_title", ""))
         if not m:
             continue
-        change_number = int(m.group(1))
+        project = DISPLAY_TITLE_PROJECTS.get(m.group(1), "spdk/spdk")
+        change_number = int(m.group(2))
         rows.append({
-            "change_url": f"{config.gerrit_url}/c/spdk/spdk/+/{change_number}",
+            "project": project,
+            "change_url": f"{config.gerrit_url}/c/{project}/+/{change_number}",
             "change_number": change_number,
-            "patchset_number": int(m.group(2)),
-            "subject": m.group(3).strip(),
+            "patchset_number": int(m.group(3)),
+            "subject": m.group(4).strip(),
             "status": "In Progress",
             "run_url": run.get("html_url", ""),
         })
@@ -154,6 +163,7 @@ def write_queue_snapshot(pending_events, dispatched_owners):
         change = payload.get("change", {})
         patchset = payload.get("patchSet", {})
         waiting_rows.append({
+            "project": change.get("project", "spdk/spdk"),
             "change_url": change.get("url", ""),
             "change_number": selected,
             "patchset_number": patchset.get("number", ""),
@@ -283,14 +293,15 @@ def build_recovery_event(change):
 
 
 def get_active_workflow_changes():
-    """Return a set of (change_number, patchset_number) for active workflow runs."""
+    """Return a set of (project, change_number, patchset_number) for active workflow runs."""
     active = set()
     for run in _get_workflow_runs():
         m = DISPLAY_TITLE_RE.search(run.get("display_title", ""))
         if m:
-            change_number = int(m.group(1))
-            patchset_number = int(m.group(2))
-            active.add((change_number, patchset_number))
+            project = DISPLAY_TITLE_PROJECTS.get(m.group(1), "spdk/spdk")
+            change_number = int(m.group(2))
+            patchset_number = int(m.group(3))
+            active.add((project, change_number, patchset_number))
     return active
 
 

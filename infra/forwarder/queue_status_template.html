@@ -40,7 +40,7 @@
                   {% for row in in_progress_rows %}
                     <tr class="align-middle">
                       <td><span class="badge bg-success">{{ row.status }}</span></td>
-                      <td><a href="{{ row.change_url }}" class="text-dark">({{ row.change_number }}/{{ row.patchset_number }}) {{ row.subject }}</a></td>
+                      <td><a href="{{ row.change_url }}" class="text-dark">({{ row.project }}: {{ row.change_number }}/{{ row.patchset_number }}) {{ row.subject }}</a></td>
                       <td>{% if row.run_url %}<a href="{{ row.run_url }}">View run</a>{% endif %}</td>
                     </tr>
                   {% endfor %}
@@ -72,7 +72,7 @@
                     {% for row in waiting_rows %}
                       <tr class="align-middle">
                         <td><span class="badge bg-warning text-dark">{{ row.status }}</span></td>
-                        <td><a href="{{ row.change_url }}" class="text-dark">({{ row.change_number }}/{{ row.patchset_number }}) {{ row.subject }}</a></td>
+                        <td><a href="{{ row.change_url }}" class="text-dark">({{ row.project }}: {{ row.change_number }}/{{ row.patchset_number }}) {{ row.subject }}</a></td>
                         <td>{{ row.owner }}</td>
                       </tr>
                     {% endfor %}
