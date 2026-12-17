@@ -186,6 +186,7 @@ jobs:
         job=$(jq -c '.include[0]' <<< "$MATRIX")
         samples=$(jq '.include | length' <<< "$MATRIX")
         spdk_sha=$(git -C "$spdk_path" rev-parse HEAD)
+        dpdk_sha=$(git -C "$spdk_path/dpdk" rev-parse HEAD)
         abi_sha=$(git -C spdk-abi rev-parse HEAD)
         ci_sha=$(git rev-parse HEAD)
         if [ -n "${{ inputs.upstream_dpdk }}" ]; then
@@ -199,6 +200,7 @@ jobs:
           echo "- Maximum parallelism: $MAX_PARALLEL"
           echo "- Fail fast: $FAIL_FAST"
           echo "- SPDK: $spdk_sha"
+          echo "- DPDK submodule: $dpdk_sha"
           echo "- SPDK ABI: $abi_sha"
           echo "- SPDK-CI: $ci_sha"
           echo "- Container: $(jq -r .container_image <<< "$job")"
