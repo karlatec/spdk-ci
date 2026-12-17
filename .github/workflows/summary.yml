@@ -82,49 +82,49 @@ jobs:
     outputs:
       result: ${{ steps.autorun_post.outputs.result }}
 
-  report:
-    if: ${{ always() }}
-    # ubuntu-22.04-arm is used on purpose; it has separate queue, so those jobs can start immeditely
-    # and the billing is exactly the same as x86 ubuntu runner (unlike macos or windows) so penalty is zero
-    runs-on: ubuntu-22.04-arm
-    needs: merge_outputs
-    steps:
-    - name: Vote count from workflows
-      id: vote_count
-      run: |
-        vote="-1"
-        message="Build failed. "
+  # report:
+  #   if: ${{ always() }}
+  #   # ubuntu-22.04-arm is used on purpose; it has separate queue, so those jobs can start immeditely
+  #   # and the billing is exactly the same as x86 ubuntu runner (unlike macos or windows) so penalty is zero
+  #   runs-on: ubuntu-22.04-arm
+  #   needs: merge_outputs
+  #   steps:
+  #   - name: Vote count from workflows
+  #     id: vote_count
+  #     run: |
+  #       vote="-1"
+  #       message="Build failed. "
 
-        # Combine results from jobs and autorun_post.py
-        if [[ "${{ inputs.result }}" == "success" && \
-                "${{ needs.merge_outputs.outputs.result }}" == "success" ]]; then
-            vote="1"
-            message="Build successful. "
-        fi
+  #       # Combine results from jobs and autorun_post.py
+  #       if [[ "${{ inputs.result }}" == "success" && \
+  #               "${{ needs.merge_outputs.outputs.result }}" == "success" ]]; then
+  #           vote="1"
+  #           message="Build successful. "
+  #       fi
 
-        message+="Results: [${{ github.run_id }}/${{ github.run_attempt }}](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}/attempts/${{ github.run_attempt }})"
-        echo "vote=$vote" >> $GITHUB_OUTPUT
-        echo "message=$message" >> $GITHUB_OUTPUT
-        echo "$message" >> $GITHUB_STEP_SUMMARY
+  #       message+="Results: [${{ github.run_id }}/${{ github.run_attempt }}](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}/attempts/${{ github.run_attempt }})"
+  #       echo "vote=$vote" >> $GITHUB_OUTPUT
+  #       echo "message=$message" >> $GITHUB_OUTPUT
+  #       echo "$message" >> $GITHUB_STEP_SUMMARY
 
-    - name: Report results
-      # Only run if it was triggered by Gerrit event, with JSON for it
-      if: ${{ inputs.client_payload != '' && fromJson(inputs.client_payload) != '' || false }}
-      run: |
-        set -e
+  #   - name: Report results
+  #     # Only run if it was triggered by Gerrit event, with JSON for it
+  #     if: ${{ inputs.client_payload != '' && fromJson(inputs.client_payload) != '' || false }}
+  #     run: |
+  #       set -e
 
-        change_num="${{ fromJson(inputs.client_payload).change.number }}"
-        patch_set="${{ fromJson(inputs.client_payload).patchSet.number }}"
+  #       change_num="${{ fromJson(inputs.client_payload).change.number }}"
+  #       patch_set="${{ fromJson(inputs.client_payload).patchSet.number }}"
 
-        patch_set_date="${{ fromJson(inputs.client_payload).patchSet.createdOn }}"
-        current_date="$(date +%s)"
-        patch_set_turnaround="$(date -d@"$(($current_date - $patch_set_date))" -u +%Hh:%Mm:%Ss)"
+  #       patch_set_date="${{ fromJson(inputs.client_payload).patchSet.createdOn }}"
+  #       current_date="$(date +%s)"
+  #       patch_set_turnaround="$(date -d@"$(($current_date - $patch_set_date))" -u +%Hh:%Mm:%Ss)"
 
-        message="${{ steps.vote_count.outputs.message }}"
-        message+="\nTests finished in $patch_set_turnaround after patch set submission."
+  #       message="${{ steps.vote_count.outputs.message }}"
+  #       message+="\nTests finished in $patch_set_turnaround after patch set submission."
 
-        curl -L -X POST https://review.spdk.io/a/changes/$change_num/revisions/$patch_set/review \
-        --user "${{ secrets.GERRIT_BOT_USER }}:${{ secrets.GERRIT_BOT_HTTP_PASSWD }}" \
-        --header "Content-Type: application/json" \
-        --data "{'message': '$message', 'labels': {'Verified': ${{ steps.vote_count.outputs.vote }}}}" \
-        --fail-with-body
+  #       curl -L -X POST https://review.spdk.io/a/changes/$change_num/revisions/$patch_set/review \
+  #       --user "${{ secrets.GERRIT_BOT_USER }}:${{ secrets.GERRIT_BOT_HTTP_PASSWD }}" \
+  #       --header "Content-Type: application/json" \
+  #       --data "{'message': '$message', 'labels': {'Verified': ${{ steps.vote_count.outputs.vote }}}}" \
+  #       --fail-with-body
