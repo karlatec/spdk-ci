@@ -1,9 +1,22 @@
 #!/usr/bin/env bash
 set -ex
 
-project_url_encoded=$(jq -rn --arg url "${PROJECT}" '$url | @uri')
-[[ "${PROJECT}" == "spdk/spdk" ]] && project_name="SPDK" || project_name="DPDK"
+case "${PROJECT}" in
+    "spdk/spdk")
+        project_name="SPDK"
+        ;;
+    "spdk/dpdk")
+        project_name="DPDK"
+        ;;
+    *)
+        echo "Unknown project: ${PROJECT}" >> "${GITHUB_STEP_SUMMARY}"
+        echo "Only spdk/spdk and spdk/dpdk projects are supported." >> "${GITHUB_STEP_SUMMARY}"
+        gh run cancel "${GITHUB_RUN_ID}" -R "${GITHUB_REPOSITORY}"
+        exit 0
+        ;;
+esac
 
+project_url_encoded=$(jq -rn --arg url "${PROJECT}" '$url | @uri')
 echo "${project_name}: (${CHANGE_NUM}/${PATCH_SET}) ${TITLE}" >> "${GITHUB_STEP_SUMMARY}"
 echo "Gerrit: <https://review.spdk.io/c/${project_url_encoded}/+/${CHANGE_NUM}/${PATCH_SET}>" >> "${GITHUB_STEP_SUMMARY}"
 
