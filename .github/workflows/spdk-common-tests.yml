@@ -51,6 +51,11 @@ on:
         required: false
         type: boolean
         default: false
+      gerrit_project:
+        description: 'Gerrit project to checkout & fetch refs from'
+        required: false
+        type: string
+        default: 'spdk/spdk'
       gerrit_ref:
         description: 'Gerrit refspec to test following refs/changes/${change_number: -2}/${change_number}/${patch_set} format'
         required: false
@@ -100,6 +105,8 @@ jobs:
     runs-on: ubuntu-24.04
     env:
       gerrit_ref: ${{ inputs.client_payload != '' && fromJson(inputs.client_payload).patchSet.ref || inputs.gerrit_ref }}
+      gerrit_project: ${{ inputs.client_payload != '' && fromJson(inputs.client_payload).change.project || inputs.gerrit_project
+        }}
     steps:
       # Required to use locally defined actions
     - name: Checkout the spdk-ci repo locally
@@ -118,6 +125,7 @@ jobs:
     - name: Prepare SPDK repo by checking out from Gerrit
       uses: ./.github/actions/checkout_gerrit
       with:
+        gerrit_project: ${{ env.gerrit_project }}
         gerrit_ref: ${{ env.gerrit_ref }}
         spdk_path: ${{ env.spdk_path }}
 

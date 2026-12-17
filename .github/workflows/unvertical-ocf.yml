@@ -4,6 +4,11 @@ name: Unvertical OCF tests
 on:
   workflow_dispatch:
     inputs:
+      gerrit_project:
+        description: 'Gerrit project to checkout & fetch refs from'
+        required: false
+        type: string
+        default: 'spdk/spdk'
       gerrit_ref:
         description: 'Gerrit refspec to test following refs/changes/${change_number: -2}/${change_number}/${patch_set} format'
         required: false
@@ -52,6 +57,8 @@ jobs:
       volumes:
       - "/dev/hugepages:/dev/hugepages"
     env:
+      gerrit_project: ${{ inputs.client_payload != '' && fromJson(inputs.client_payload).change.project || inputs.gerrit_project
+        }}
       gerrit_ref: ${{ inputs.client_payload != '' && fromJson(inputs.client_payload).patchSet.ref || inputs.gerrit_ref }}
       spdk_path: './spdk'
       upstream_dpdk_path: './upstream-dpdk'
@@ -69,6 +76,7 @@ jobs:
     - name: Checkout SPDK repo from Gerrit
       uses: ./.github/actions/checkout_gerrit
       with:
+        gerrit_project: ${{ env.gerrit_project }}
         gerrit_ref: ${{ env.gerrit_ref }}
         spdk_path: ${{ env.spdk_path }}
 
