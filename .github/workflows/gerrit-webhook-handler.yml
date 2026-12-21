@@ -133,10 +133,21 @@ jobs:
   unvertical:
     name: Unvertical OCF tests
     if: >-
-      ${{ !cancelled() && needs.runners.result == 'success' &&
+      ${{
+        !cancelled() && needs.runners.result == 'success' &&
         contains(fromJSON(needs.runners.outputs.labels), 'unvertical-ocf-vm') &&
-        (needs.patch_set_status.outputs.ocf_changed == 'true' ||
-        (github.event_name == 'workflow_dispatch' && inputs.upstream_dpdk != '')) }}
+        (
+          needs.patch_set_status.outputs.ocf_changed == 'true' ||
+          (
+            github.event_name == 'repository_dispatch' &&
+            github.event.client_payload.change.project == 'spdk/dpdk'
+          ) ||
+          (
+            github.event_name == 'workflow_dispatch' &&
+            inputs.upstream_dpdk != ''
+          )
+        )
+      }}
     needs:
     - patch_set_status
     - runners
