@@ -65,6 +65,7 @@ DISPLAY_TITLE_PROJECTS = {
     "DPDK": "spdk/dpdk"
 }
 DISPLAY_TITLE_RE = re.compile(r"^(SPDK|DPDK): \((\d+)/(\d+)\)(.*)")
+GERRIT_PROJECTS = DISPLAY_TITLE_PROJECTS.values()
 
 event_queue: queue.Queue[dict[str, Any]] = queue.Queue()
 
@@ -211,12 +212,12 @@ def _get_current_revision(change):
     return current_revision_data
 
 
-def query_gerrit_for_recovery():
+def query_gerrit_for_recovery(project):
     """Query Gerrit REST API for open changes without a Verified label."""
     gerrit = GerritRestAPI(url=config.gerrit_url)
     query = "".join([
         "/changes/",
-        "?q=project:spdk/spdk status:open -is:wip -is:private"
+        f"?q=project:{project} status:open -is:wip -is:private"
         " -label:Verified<0 -label:Verified>0"
         f" -age:{config.recovery_window_days}d",
         "&o=CURRENT_REVISION",
@@ -227,7 +228,7 @@ def query_gerrit_for_recovery():
     try:
         return gerrit.get(query)
     except Exception as exc:
-        logging.warning(f"Error querying Gerrit: {exc}")
+        logging.warning(f"Error querying Gerrit project {project}: {exc}")
         return []
 
 
@@ -236,15 +237,16 @@ def list_recoverable_changes():
     cutoff_epoch = int((datetime.now(timezone.utc) - timedelta(days=config.recovery_window_days)).timestamp())
     recovered = []
 
-    for change in query_gerrit_for_recovery():
-        current_revision_data = _get_current_revision(change)
-        if not current_revision_data:
-            continue
-        patchset_created = _parse_gerrit_timestamp_to_unix(current_revision_data.get("created"))
-        if patchset_created is None:
-            continue
-        if patchset_created >= cutoff_epoch:
-            recovered.append(change)
+    for project in GERRIT_PROJECTS:
+        for change in query_gerrit_for_recovery(project):
+            current_revision_data = _get_current_revision(change)
+            if not current_revision_data:
+                continue
+            patchset_created = _parse_gerrit_timestamp_to_unix(current_revision_data.get("created"))
+            if patchset_created is None:
+                continue
+            if patchset_created >= cutoff_epoch:
+                recovered.append(change)
 
     return recovered
 
@@ -259,6 +261,7 @@ def build_recovery_event(change):
     if patchset_created is None:
         return {}
 
+    project = change.get("project")
     try:
         patchset_number = int(current_revision_data.get("_number"))
         change_number = int(change.get("_number"))
@@ -268,7 +271,7 @@ def build_recovery_event(change):
     subject = change.get("subject")
     owner = change.get("owner", {}).get("username")
 
-    if not all([patchset_ref, subject]):
+    if not all([project, patchset_ref, subject]):
         return {}
 
     # Extend the fields below if GitHub workflows start using them
@@ -278,9 +281,10 @@ def build_recovery_event(change):
         "payload": {
             "type": "patchset-created",
             "change": {
+                "project": project,
                 "number": change_number,
                 "subject": subject,
-                "url": f"{config.gerrit_url}/c/spdk/spdk/+/{change_number}",
+                "url": f"{config.gerrit_url}/c/{project}/+/{change_number}",
                 "owner": {"username": owner},
             },
             "patchSet": {
@@ -314,7 +318,11 @@ def recover_queue():
 
         active = get_active_workflow_changes()
         events = [e for e in events
-                  if (e["change_number"], e["payload"]["patchSet"]["number"]) not in active]
+                  if (
+                        e["payload"]["change"]["project"],
+                        e["change_number"],
+                        e["payload"]["patchSet"]["number"]
+                    ) not in active]
 
         for event in events:
             event_queue.put(event)
