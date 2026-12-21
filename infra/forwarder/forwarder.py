@@ -64,7 +64,7 @@ DISPLAY_TITLE_PROJECTS = {
     "SPDK": "spdk/spdk",
     "DPDK": "spdk/dpdk"
 }
-DISPLAY_TITLE_RE = re.compile(r"^(SPDK|DPDK): \((\d+)/(\d+)\)(.*)")
+DISPLAY_TITLE_RE = re.compile(r"^(?:Manual: )?(SPDK|DPDK): \((\d+)/(\d+)\)(.*)")
 GERRIT_PROJECTS = DISPLAY_TITLE_PROJECTS.values()
 
 event_queue: queue.Queue[dict[str, Any]] = queue.Queue()
