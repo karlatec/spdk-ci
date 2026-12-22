@@ -45,6 +45,8 @@ on:
     - patchset-created
     - wip-state-changed
     - private-state-changed
+  schedule:
+  - cron: '0 6 * * 1' # Mondays, 06:00 UTC
 
 # env:
 #   # TODO: Renable client_payload for workflow_dispatch
@@ -102,7 +104,7 @@ jobs:
       client_payload: ${{ needs.patch_set_status.outputs.client_payload }}
       changed_files: ${{ needs.patch_set_status.outputs.changed_files }}
       force_pkgdep: ${{ github.event_name == 'pull_request' }}
-      upstream_dpdk: ${{ inputs.upstream_dpdk }}
+      upstream_dpdk: ${{ github.event_name == 'schedule' && 'main' || inputs.upstream_dpdk }}
 
   hpe:
     name: HPE NVMe-oF tests
@@ -115,7 +117,7 @@ jobs:
     uses: ./.github/workflows/hpe-nvmf.yml
     with:
       client_payload: ${{ needs.patch_set_status.outputs.client_payload }}
-      upstream_dpdk: ${{ inputs.upstream_dpdk }}
+      upstream_dpdk: ${{ github.event_name == 'schedule' && 'main' || inputs.upstream_dpdk }}
 
   nvidia:
     name: Nvidia NVMe-oF tests
@@ -128,7 +130,7 @@ jobs:
     uses: ./.github/workflows/nvidia-nvmf.yml
     with:
       client_payload: ${{ needs.patch_set_status.outputs.client_payload }}
-      upstream_dpdk: ${{ inputs.upstream_dpdk }}
+      upstream_dpdk: ${{ github.event_name == 'schedule' && 'main' || inputs.upstream_dpdk }}
 
   unvertical:
     name: Unvertical OCF tests
@@ -138,6 +140,7 @@ jobs:
         contains(fromJSON(needs.runners.outputs.labels), 'unvertical-ocf-vm') &&
         (
           needs.patch_set_status.outputs.ocf_changed == 'true' ||
+          github.event_name == 'schedule' ||
           (
             github.event_name == 'repository_dispatch' &&
             github.event.client_payload.change.project == 'spdk/dpdk'
@@ -160,7 +163,7 @@ jobs:
       full_suite: true
       # The full suite takes ~2h20m on the Unvertical VM.
       timeout_minutes: 180
-      upstream_dpdk: ${{ inputs.upstream_dpdk }}
+      upstream_dpdk: ${{ github.event_name == 'schedule' && 'main' || inputs.upstream_dpdk }}
   # Add more jobs below if needed.
 
 
