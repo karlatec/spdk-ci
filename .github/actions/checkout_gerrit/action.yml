@@ -89,7 +89,15 @@ runs:
     if: ${{ inputs.gerrit_ref != '' && inputs.gerrit_project == 'spdk/spdk' }}
     working-directory: ${{ inputs.spdk_path }}
     run: |
-      git submodule update --init
+      if git submodule update --init; then
+        exit 0
+      else
+        echo "::error::SPDK submodule update failed"
+        echo "If submodule gitlinks were updated please make sure that there are"
+        echo "existing corresponding changes available either in Gerrit or Github"
+        echo "and make sure they are correctly fetched by CI."
+        exit 1
+      fi
     shell: bash
 
   - name: Unshallow SPDK repository
