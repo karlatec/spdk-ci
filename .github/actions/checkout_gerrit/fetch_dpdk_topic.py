@@ -49,7 +49,11 @@ def get_topic_changes(topic: str) -> list[dict[str, Any]]:
 
     changes = json.loads(body.removeprefix(")]}'\n"))
     if not changes:
-        print(f"No open DPDK changes found for topic {topic}")
+        print(
+            f"::warning::No open DPDK changes found for topic {topic}. "
+            "The workflow might fail if the dpdk submodule gitlink is updated, "
+            "but there's no change with corresponding topic created in Gerrit."
+            )
         return []
     if not isinstance(changes, list):
         raise ValueError("Gerrit topic query did not return a change list")
