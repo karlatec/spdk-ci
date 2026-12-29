@@ -38,7 +38,7 @@ runs:
     if: ${{ inputs.gerrit_ref != '' && inputs.gerrit_project == 'spdk/spdk' }}    # Skip if only pulling from GitHub
     working-directory: ${{ inputs.spdk_path }}
     run: |
-      git fetch https://review.spdk.io/spdk/spdk ${{ inputs.gerrit_ref }} &&
+      git -c submodule.recurse=false fetch https://review.spdk.io/spdk/spdk ${{ inputs.gerrit_ref }} &&
       git -c submodule.recurse=false checkout FETCH_HEAD
     shell: bash
 
