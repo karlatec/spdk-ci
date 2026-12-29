@@ -51,6 +51,30 @@ runs:
       git -C dpdk checkout FETCH_HEAD
     shell: bash
 
+  - name: Fetch SPDK change topic
+    id: spdk_topic
+    if: ${{ inputs.gerrit_ref != '' && inputs.gerrit_project == 'spdk/spdk' }}
+    working-directory: ${{ inputs.spdk_path }}
+    run: |
+      set -euo pipefail
+
+      revision="$(git rev-parse HEAD)"
+      changes="$(
+        curl --fail --silent --show-error --get \
+          --data-urlencode "q=project:spdk/spdk commit:${revision}" \
+          --data-urlencode "n=2" \
+          https://review.spdk.io/changes/ | tail -n +2
+      )"
+
+      if [[ "$(jq 'length' <<< "${changes}")" != "1" ]]; then
+        echo "Expected exactly one Gerrit change for SPDK revision ${revision}." >&2
+        exit 1
+      fi
+
+      topic="$(jq -r '.[0].topic // empty' <<< "${changes}")"
+      echo "topic=${topic}" >> "${GITHUB_OUTPUT}"
+    shell: bash
+
   - name: Unshallow SPDK repository
     working-directory: ${{ inputs.spdk_path }}
     run: |
