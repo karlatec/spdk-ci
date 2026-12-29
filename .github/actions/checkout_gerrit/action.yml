@@ -39,8 +39,7 @@ runs:
     working-directory: ${{ inputs.spdk_path }}
     run: |
       git fetch https://review.spdk.io/spdk/spdk ${{ inputs.gerrit_ref }} &&
-      git checkout FETCH_HEAD &&
-      git submodule update --init
+      git -c submodule.recurse=false checkout FETCH_HEAD
     shell: bash
 
   - name: Fetch the specific DPDK change from Gerrit
@@ -73,6 +72,24 @@ runs:
 
       topic="$(jq -r '.[0].topic // empty' <<< "${changes}")"
       echo "topic=${topic}" >> "${GITHUB_OUTPUT}"
+    shell: bash
+
+  - name: Fetch DPDK changes based on SPDK change topic
+    if: ${{ steps.spdk_topic.outputs.topic != '' }}
+    working-directory: ${{ inputs.spdk_path }}
+    env:
+      DPDK_TOPIC: ${{ steps.spdk_topic.outputs.topic }}
+    run: |
+      python3 "${{ github.action_path }}/fetch_dpdk_topic.py" \
+        --spdk-path . \
+        --topic "${DPDK_TOPIC}"
+    shell: bash
+
+  - name: Update SPDK submodules
+    if: ${{ inputs.gerrit_ref != '' && inputs.gerrit_project == 'spdk/spdk' }}
+    working-directory: ${{ inputs.spdk_path }}
+    run: |
+      git submodule update --init
     shell: bash
 
   - name: Unshallow SPDK repository
