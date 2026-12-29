@@ -457,6 +457,12 @@ class WebhookHandler(BaseHTTPRequestHandler):
 
         event_type = payload.get("type")
 
+        # Topic-change handling is not implemented in the workflow yet.
+        if event_type == "topic-changed":
+            logging.info("Ignoring topic-changed event until workflow support is ready")
+            self.send_webhook_response()
+            return
+
         # Filter comment-added events: only forward if comment matches false positive pattern
         if event_type == "comment-added":
             # This matches the pattern used in parse_false_positive_comment.sh
